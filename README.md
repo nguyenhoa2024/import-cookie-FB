@@ -12,127 +12,50 @@ Mở repository:
 
 **https://github.com/nguyenhoa2024/import-cookie-FB**
 
-Bấm:
-
-**Code → Download ZIP**
+Bấm **Code → Download ZIP**.
 
 ### 2. Giải nén
 
-Chuột phải file ZIP → **Extract All / Giải nén tất cả**.
+Giải nén ZIP. Thư mục extension phải chứa trực tiếp file `manifest.json` và thư mục `src`.
 
-Sau khi giải nén, thư mục extension phải có file:
+### 3. Cài đặt
 
-```text
-manifest.json
-```
+1. Mở `chrome://extensions`.
+2. Bật **Developer mode / Chế độ nhà phát triển**.
+3. Chọn **Load unpacked / Tải tiện ích đã giải nén**.
+4. Chọn thư mục chứa trực tiếp `manifest.json`.
+5. Ghim FB Cookie Manager trên thanh công cụ Chrome.
 
-Ví dụ:
+### 4. Sử dụng
 
-```text
-import-cookie-FB-main/
-├── manifest.json
-├── README.md
-└── src/
-    ├── background.js
-    ├── popup.html
-    ├── popup.css
-    └── popup.js
-```
-
-⚠️ Khi chọn thư mục ở bước tiếp theo, phải chọn **thư mục chứa trực tiếp `manifest.json`**, không chọn file ZIP và không chọn riêng thư mục `src`.
-
-### 3. Mở Chrome Extensions
-
-Trên Chrome nhập:
-
-```text
-chrome://extensions
-```
-
-Nhấn **Enter**.
-
-### 4. Bật Chế độ nhà phát triển
-
-Bật **Developer mode / Chế độ nhà phát triển** ở góc trên bên phải.
-
-### 5. Cài extension
-
-Bấm **Load unpacked / Tải tiện ích đã giải nén**.
-
-Chọn thư mục:
-
-```text
-import-cookie-FB-main
-```
-
-Thư mục này phải chứa `manifest.json` ngay bên trong.
-
-Nếu cài thành công, Chrome sẽ hiển thị **FB Cookie Manager** trong danh sách extensions.
-
-### 6. Ghim extension
-
-Bấm biểu tượng **🧩 Extensions** trên thanh Chrome → tìm **FB Cookie Manager** → bấm **📌 Pin / Ghim**.
-
-### 7. Mở extension
-
-Mở tab Facebook, sau đó bấm biểu tượng **FB Cookie Manager** trên thanh công cụ Chrome.
-
-## 🔄 Cập nhật phiên bản mới
-
-Nếu extension đã được cài bằng **Load unpacked**:
-
-1. Tải/giải nén phiên bản mới.
-2. Mở `chrome://extensions`.
-3. Tìm **FB Cookie Manager**.
-4. Bấm **Reload 🔄**.
-
-Nếu đổi sang thư mục mới, dùng **Load unpacked** và chọn thư mục mới có `manifest.json`.
-
-## ❗ Xử lý lỗi thường gặp
-
-### `Tệp kê khai bị thiếu hoặc không thể đọc được`
-
-Kiểm tra thư mục bạn chọn có:
-
-```text
-manifest.json
-```
-
-Nếu cấu trúc là:
-
-```text
-import-cookie-FB-main/
-└── import-cookie-FB-main/
-    └── manifest.json
-```
-
-thì phải chọn thư mục **bên trong** có `manifest.json`.
-
-### Extension không thay đổi sau khi cập nhật
-
-Vào:
-
-```text
-chrome://extensions
-```
-
-→ **FB Cookie Manager** → **Reload 🔄**.
-
-Nếu vẫn còn bản cũ, Remove extension rồi Load unpacked lại thư mục mới.
-
-## 🔐 Bảo mật
-
-Extension hoạt động cục bộ và không gửi dữ liệu cookie lên máy chủ từ xa. Không chia sẻ cookie/session hoặc file export chứa cookie cho người khác.
+Mở một tab Facebook rồi bấm biểu tượng FB Cookie Manager.
 
 ## Features
 
-- Quản lý cookie cục bộ.
-- Tìm kiếm cookie.
-- Xóa cookie.
-- Export danh sách cookie JSON.
-- Reload tab đang hoạt động.
-- Không sử dụng analytics hoặc máy chủ upload cookie.
+- Import cookie header hoặc JSON.
+- Xem và tìm kiếm cookie trên Facebook.
+- Hiện/ẩn giá trị cookie.
+- Sao chép hoặc xóa từng cookie.
+- Xóa cookie Facebook sau khi xác nhận.
+- Export cookie thành JSON.
+- Reload tab Facebook sau khi áp dụng cookie.
 
-## Scope
+## Permission rationale
 
-Extension được giới hạn trong phạm vi Facebook domains được khai báo trong `manifest.json`.
+- `cookies`: required to read, create/update, and remove cookies on supported Facebook domains.
+- `activeTab`: grants temporary access to the tab where the user invokes the extension, so the extension can identify the active page and reload it after a cookie change.
+- Facebook host permissions: limit cookie operations to `facebook.com` and its subdomains.
+
+The extension does not request the `storage` permission because the current source code does not use the Chrome Storage API.
+
+## Privacy and security
+
+Cookie values are sensitive authentication data. The current source code processes cookies locally through Chrome APIs and does not include a remote cookie-upload endpoint or analytics SDK. Exported JSON files are saved to the user's device.
+
+Use only with accounts you own or are authorized to manage. Never share session cookies or exported cookie files.
+
+Privacy policy: [PRIVACY_POLICY.md](PRIVACY_POLICY.md)
+
+## Updating
+
+Download and extract the new version. Open `chrome://extensions` and press **Reload**. If using a different folder, load the new folder containing `manifest.json`.
