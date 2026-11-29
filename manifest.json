@@ -1,12 +1,11 @@
 {
   "manifest_version": 3,
   "name": "FB Cookie Manager",
-  "version": "1.0.1",
-  "description": "Local Chrome extension for importing and managing cookies on facebook.com.",
+  "version": "1.0.2",
+  "description": "Locally import, view, search, manage, and export Facebook cookies in Chrome.",
   "permissions": [
     "cookies",
-    "tabs",
-    "storage"
+    "activeTab"
   ],
   "host_permissions": [
     "https://facebook.com/*",
