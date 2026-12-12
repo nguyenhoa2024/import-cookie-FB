@@ -5,6 +5,17 @@ let allCookies = [];
 let selectedStoreId = null;
 let visibleValues = new Set();
 
+// FB set các cookie này HttpOnly trên phiên thật. Header-format inject mất cờ này -> dấu hiệu cookie-injection.
+const FB_HTTPONLY = new Set(['xs', 'datr', 'fr', 'sb']);
+const PERSIST_SEC = 390 * 24 * 60 * 60; // Chrome cap ~400 ngày; datr/session cần sống lâu, không để session-cookie.
+const FB_ORIGINS = [
+  'https://facebook.com',
+  'https://www.facebook.com',
+  'https://m.facebook.com',
+  'https://web.facebook.com',
+  'https://mbasic.facebook.com'
+];
+
 const toast = (message, type = 'info') => {
   const t = $('#toast');
   t.textContent = message;
@@ -150,6 +161,7 @@ function render() {
     del.className = 'danger';
     del.onclick = () => deleteCookie(cookie);
     actions.append(copy, del);
+    rows.appendChild(tr);
   }
 }
 
@@ -201,6 +213,36 @@ async function deleteCookie(cookie) {
   }
 }
 
+// Dọn SẠCH mọi site-data FB trước khi nạp session mới: cookie + localStorage + indexedDB + serviceWorker + cache.
+// Mục đích: không để datr/sb/fr và storage/fingerprint của phiên trước trộn với c_user/xs mới -> đây là
+// nguyên nhân die/checkpoint nhanh số 1 khi import cookie. Fallback xoá cookie thủ công nếu browsingData lỗi.
+async function wipeFacebookData() {
+  try {
+    await chrome.browsingData.remove(
+      { origins: FB_ORIGINS },
+      {
+        cookies: true,
+        localStorage: true,
+        indexedDB: true,
+        cacheStorage: true,
+        serviceWorkers: true,
+        fileSystems: true,
+        webSQL: true
+      }
+    );
+    return;
+  } catch (_) { /* browsingData không khả dụng -> fallback */ }
+  try {
+    const url = new URL(activeTab.url);
+    const existing = await chrome.cookies.getAll({ url: url.origin + '/', storeId: selectedStoreId || undefined });
+    for (const c of existing) {
+      try {
+        await chrome.cookies.remove({ url: cookieUrl(c), name: c.name, storeId: c.storeId || selectedStoreId || undefined });
+      } catch (_) { /* bỏ qua từng cookie fail */ }
+    }
+  } catch (_) { /* không chặn flow import */ }
+}
+
 async function applyCookies() {
   try {
     if (!activeTab?.url || !/^https?:\/\//i.test(activeTab.url)) throw new Error('Open facebook.com in the active tab first');
@@ -215,9 +257,18 @@ async function applyCookies() {
     const list = format === 'json' ? parseJson(input) : parseHeader(input);
     if (!list.length) throw new Error('No valid cookies found');
 
+    const names = new Set(list.map((c) => c.name));
+    if (names.has('c_user') && names.has('xs') && !names.has('datr')) {
+      toast('Thiếu datr: session lệch device, dễ checkpoint', 'warn');
+    }
+
     setStatus('APPLYING…', 'loading');
     $('#apply').disabled = true;
+
+    await wipeFacebookData(); // dọn sạch site-data cũ trước khi nạp (xem ghi chú hàm)
+
     const defaultDomain = getTargetCookieDomain(url.hostname);
+    const nowSec = Math.floor(Date.now() / 1000);
     const results = [];
 
     for (const item of list) {
@@ -227,6 +278,7 @@ async function applyCookies() {
           name: item.name,
           value: item.value,
           path: item.path || '/',
+          secure: true,
           storeId: selectedStoreId || undefined
         };
 
@@ -234,11 +286,13 @@ async function applyCookies() {
           if (item.domain) details.domain = item.domain;
           if (typeof item.secure === 'boolean') details.secure = item.secure;
           if (typeof item.httpOnly === 'boolean') details.httpOnly = item.httpOnly;
+          else if (FB_HTTPONLY.has(item.name)) details.httpOnly = true;
           if (item.sameSite && ['no_restriction', 'lax', 'strict', 'unspecified'].includes(item.sameSite)) details.sameSite = item.sameSite;
-          if (item.expirationDate && item.expirationDate > Date.now() / 1000) details.expirationDate = item.expirationDate;
+          details.expirationDate = (item.expirationDate && item.expirationDate > nowSec) ? item.expirationDate : nowSec + PERSIST_SEC;
         } else {
           details.domain = defaultDomain;
-          details.secure = true;
+          if (FB_HTTPONLY.has(item.name)) details.httpOnly = true;
+          details.expirationDate = nowSec + PERSIST_SEC; // không để thành session-cookie
         }
 
         const created = await chrome.cookies.set(details);
@@ -261,8 +315,9 @@ async function applyCookies() {
     setStatus(failed.length ? 'PARTIAL' : 'APPLIED', failed.length ? 'warn' : 'ready');
     toast(`${ok} applied${failed.length ? `, ${failed.length} failed` : ''}`, failed.length ? 'warn' : 'success');
 
-    if (ok > 0 && activeTab?.id) {
-      setTimeout(() => chrome.tabs.reload(activeTab.id), 1500);
+    // Chỉ reload khi KHÔNG lỗi, chờ lâu hơn để mọi cookie kịp commit trước khi FB validate phiên.
+    if (ok > 0 && !failed.length && activeTab?.id) {
+      setTimeout(() => chrome.tabs.reload(activeTab.id), 2500);
     }
   } catch (error) {
     setStatus('ERROR', 'error');
